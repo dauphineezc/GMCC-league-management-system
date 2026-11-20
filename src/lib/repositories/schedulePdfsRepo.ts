@@ -1,4 +1,5 @@
 import { db } from "@/db/index";
+import { userError } from "@/lib/apiErrors";
 import { schedulePdfs } from "@/db/schema";
 import { resolveLeagueByRef } from "@/lib/db/resolveLeague";
 import { eq } from "drizzle-orm";
@@ -82,7 +83,7 @@ export async function upsertSchedulePdf(
   input: { filename: string; bytes: Buffer }
 ): Promise<SchedulePdfInfo> {
   const league = await resolveLeagueByRef(leagueRef);
-  if (!league) throw new Error("League not found");
+  if (!league) throw userError("League not found", 404);
 
   const now = new Date();
   const blobUrl = schedulePdfBlobUrlFromBytes(input.bytes);

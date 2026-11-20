@@ -1,5 +1,6 @@
 // /src/app/api/users/profile/route.ts
 import { NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertAuthenticated, isAuthFailure } from "@/lib/authGuards";
 import { parseDob, parsePersonName, parsePhone } from "@/lib/profileValidation";
 import { upsertUserProfile } from "@/lib/repositories/usersRepo";
@@ -27,12 +28,6 @@ export async function POST(req: Request) {
     if (!dobParsed.ok) {
       return NextResponse.json({ error: dobParsed.error }, { status: 400 });
     }
-    if (!dobParsed.value) {
-      return NextResponse.json(
-        { error: "Date of birth is required" },
-        { status: 400 }
-      );
-    }
 
     const phoneParsed = parsePhone(body?.phone);
     if (!phoneParsed.ok) {
@@ -47,12 +42,14 @@ export async function POST(req: Request) {
       id: me.id,
       email: me.email,
       displayName: `${first.value} ${last.value}`,
-      dob: dobParsed.value,
+      ...(dobParsed.value ? { dob: dobParsed.value } : {}),
       ...(phoneParsed.value ? { phone: phoneParsed.value } : {}),
     });
 
     return NextResponse.json({ ok: true });
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message ?? "Failed" }, { status: 500 });
+    console.error("Error saving profile:", e);
+    const { status, message } = clientError(e, "Failed to save profile");
+    return NextResponse.json({ error: message }, { status });
   }
 }

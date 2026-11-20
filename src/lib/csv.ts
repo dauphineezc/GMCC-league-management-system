@@ -1,8 +1,10 @@
 // /src/lib/csv.ts
 export function toCsv(rows: Array<Record<string, any>>, headers: string[]): string {
     const esc = (v: any) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      let s = v == null ? "" : String(v);
+      // Spreadsheets run cells starting with these as formulas; user-entered names must stay text.
+      if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const head = headers.join(",");
     const body = rows.map(r => headers.map(h => esc(r[h])).join(",")).join("\n");

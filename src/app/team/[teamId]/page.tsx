@@ -13,6 +13,7 @@ import AdminTeamTabs from "@/components/adminTeamTabs";
 import DeleteTeamButton from "@/components/deleteResourceButton";
 import ToggleButton from "@/components/toggleButton";
 import EditTeamDescription from "@/components/editTeamDescription";
+import EditTeamName from "@/components/editTeamName";
 import WelcomeTeamPopup from "@/components/welcomeTeamPopup";
 import type { Team, RosterEntry, Game, PlayerTeam } from "@/types/domain";
 import { batchGetTeamNames, batchGetTeams, batchGetPayments, batchGetGames } from "@/lib/kvBatch";
@@ -244,7 +245,11 @@ export default async function UnifiedTeamPage({
       </Suspense>
       <header className="team-header">
         <div className="team-title-wrap">
-          <h1 className="page-title">{team.name}</h1>
+          {permissions.isAdmin() ? (
+            <EditTeamName teamId={teamId} initialName={team.name} />
+          ) : (
+            <h1 className="page-title">{team.name}</h1>
+          )}
           {/* {!permissions.isAdmin() && <div className="team-subtle">{record}</div>} */}
         </div>
 

@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     console.error("Game status update failed:", e);
     return new Response(
       JSON.stringify({
-        error: e?.message || "Failed to update game statuses",
+        error: "Failed to update game statuses",
         timestamp: new Date().toISOString(),
       }),
       { status: 500, headers: { "content-type": "application/json" } }

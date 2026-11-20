@@ -1,5 +1,6 @@
 // src/app/api/leagues/[leagueId]/route.ts
 import { assertSuperAdmin, isAuthFailure } from "@/lib/authGuards";
+import { clientError } from "@/lib/apiErrors";
 import { readDoc } from "@/lib/kvHelpers";
 import { deleteLeagueByRef } from "@/lib/repositories/leaguesRepo";
 
@@ -26,9 +27,7 @@ export async function DELETE(
     return Response.json({ ok: true, deleted: leagueId });
   } catch (error: any) {
     console.error("[DELETE LEAGUE] Error deleting league:", error);
-    return Response.json(
-      { ok: false, error: error?.message ?? "Failed to delete league" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(error, "Failed to delete league");
+    return Response.json({ ok: false, error: message }, { status });
   }
 }

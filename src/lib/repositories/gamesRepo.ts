@@ -1,4 +1,5 @@
 import { db } from "@/db/index";
+import { userError } from "@/lib/apiErrors";
 import { games, teams, type GameSetScore } from "@/db/schema";
 import { resolveLeagueByRef } from "@/lib/db/resolveLeague";
 import { findTeamInLeagueByName } from "@/lib/repositories/teamsRepo";
@@ -61,7 +62,7 @@ export async function updateGameResult(
 
   if (setScores != null) {
     if (setScores.length !== 3) {
-      throw new Error("Volleyball results require exactly 3 games");
+      throw userError("Volleyball results require exactly 3 games");
     }
     for (const s of setScores) {
       if (
@@ -70,7 +71,7 @@ export async function updateGameResult(
         s.homeScore < 0 ||
         s.awayScore < 0
       ) {
-        throw new Error("Invalid set scores");
+        throw userError("Invalid set scores");
       }
     }
     nextSets = setScores;

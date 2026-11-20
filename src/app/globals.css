@@ -192,6 +192,10 @@ button{
   color: var(--navy);
   width: 100%;
 }
+.auth-input::placeholder{
+  color: var(--navy);
+  opacity: 1;
+}
 .auth-input:focus{
   border-color: var(--navy);
   box-shadow: 0 0 0 1px var(--navy);
@@ -216,7 +220,90 @@ button{
   row-gap: 5px;
   align-items: center;
 }
+/* Parent grid so all labels share one column and all inputs share another */
+.auth-fields{
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 16px;
+  row-gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+.auth-fields .auth-input{
+  min-width: 0;
+  justify-self: stretch;
+}
+.auth-sms-consent{
+  grid-column: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: -2px;
+  color: var(--navy);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.auth-sms-consent input[type="checkbox"]{
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--navy);
+  cursor: pointer;
+}
+.auth-sms-consent label{
+  cursor: pointer;
+  margin: 0;
+}
+.auth-sms-consent button{
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--navy);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .auth-label{ margin: 0; }
+
+.sms-terms-popup{
+  width: min(640px, 96vw);
+  max-height: min(80vh, 720px);
+  background: var(--card, #fff);
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+}
+.sms-terms-popup__header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eef2f7;
+}
+.sms-terms-popup__title{
+  margin: 0;
+  font-family: var(--font-body), system-ui;
+  font-size: 20px;
+  color: var(--navy);
+  font-weight: 500;
+}
+.sms-terms-popup__body{
+  padding: 16px;
+  overflow: auto;
+  color: var(--navy);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.sms-terms-popup__footer{
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid #eef2f7;
+}
 
 /* Forgot password sits under the input, right aligned */
 .auth-forgot{
@@ -2964,6 +3051,15 @@ div.standings-mobile ul.roster-list li {
   .auth-row {
     grid-template-columns: 1fr !important;
     gap: 4px !important;
+  }
+
+  .auth-fields {
+    grid-template-columns: 1fr !important;
+    gap: 4px !important;
+  }
+
+  .auth-sms-consent {
+    grid-column: 1 !important;
   }
   
   .auth-forgot {

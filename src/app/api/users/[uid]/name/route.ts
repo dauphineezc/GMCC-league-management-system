@@ -1,5 +1,6 @@
 // /src/app/api/users/[uid]/name/route.ts
 import { NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertAuthenticated, isAuthFailure } from "@/lib/authGuards";
 import { parsePersonName } from "@/lib/profileValidation";
 import { getUserDoc, upsertUserProfile } from "@/lib/repositories/usersRepo";
@@ -51,9 +52,7 @@ export async function PUT(
     });
   } catch (e: any) {
     console.error("Error updating name:", e);
-    return NextResponse.json(
-      { error: e?.message ?? "Failed to update name" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(e, "Failed to update name");
+    return NextResponse.json({ error: message }, { status });
   }
 }

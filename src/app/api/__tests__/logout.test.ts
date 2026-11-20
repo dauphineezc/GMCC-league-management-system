@@ -20,6 +20,13 @@ import { adminAuth } from '@/lib/firebaseAdmin';
 
 const auth = adminAuth as unknown as Record<string, jest.Mock>;
 
+function logoutRequest(origin = 'https://app.example.com') {
+  return new Request('https://app.example.com/api/auth/logout', {
+    method: 'POST',
+    headers: { host: 'app.example.com', origin },
+  });
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   cookieValue.current = undefined;
@@ -34,7 +41,7 @@ describe('/api/auth/logout', () => {
     cookieValue.current = 'session-cookie';
     auth.verifySessionCookie.mockResolvedValue({ uid: 'u1' });
 
-    const res = await logoutRoute.POST();
+    const res = await logoutRoute.POST(logoutRequest());
 
     expect(res.status).toBe(200);
     expect(auth.revokeRefreshTokens).toHaveBeenCalledWith('u1');
@@ -47,10 +54,21 @@ describe('/api/auth/logout', () => {
     cookieValue.current = 'expired';
     auth.verifySessionCookie.mockRejectedValue(new Error('expired'));
 
-    const res = await logoutRoute.POST();
+    const res = await logoutRoute.POST(logoutRequest());
 
     expect(res.status).toBe(200);
     expect(auth.revokeRefreshTokens).not.toHaveBeenCalled();
     expect(res.headers.getSetCookie()).toHaveLength(2);
+  });
+
+  it('ignores logout requests from other sites', async () => {
+    cookieValue.current = 'session-cookie';
+    auth.verifySessionCookie.mockResolvedValue({ uid: 'u1' });
+
+    const res = await logoutRoute.POST(logoutRequest('https://evil.example'));
+
+    expect(res.status).toBe(403);
+    expect(auth.revokeRefreshTokens).not.toHaveBeenCalled();
+    expect(res.headers.getSetCookie()).toHaveLength(0);
   });
 });

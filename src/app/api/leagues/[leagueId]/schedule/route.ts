@@ -1,4 +1,5 @@
 import { assertAuthenticated, assertLeagueAdmin, isAuthFailure } from "@/lib/authGuards";
+import { clientError } from "@/lib/apiErrors";
 import { createScheduledGame } from "@/lib/repositories/gamesRepo";
 import { getLeagueTeamNames } from "@/lib/repositories/teamsRepo";
 import { getLeagueScheduleView, parseKVArray } from "@/lib/leagueData";
@@ -34,8 +35,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ leagueId
       },
     });
   } catch (e: any) {
-    return new Response(JSON.stringify({ error: e?.message || "Failed to read schedule" }), {
-      status: 500,
+    console.error("Error reading schedule:", e);
+    const { status, message } = clientError(e, "Failed to read schedule");
+    return new Response(JSON.stringify({ error: message }), {
+      status,
       headers: { "content-type": "application/json; charset=utf-8" },
     });
   }
@@ -128,8 +131,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ leagueI
     );
   } catch (e: any) {
     console.error("Error adding game:", e);
-    return new Response(JSON.stringify({ error: e?.message || "Failed to add game" }), {
-      status: 500,
+    const { status, message } = clientError(e, "Failed to add game");
+    return new Response(JSON.stringify({ error: message }), {
+      status,
       headers: { "content-type": "application/json" },
     });
   }

@@ -1,4 +1,5 @@
 import { db } from "@/db/index";
+import { userError } from "@/lib/apiErrors";
 import { teamMembers, users } from "@/db/schema";
 import { getTeamById } from "@/lib/repositories/teamsRepo";
 import { getUserDoc } from "@/lib/repositories/usersRepo";
@@ -20,7 +21,7 @@ export async function updateMembershipNamesForTeam(
 
 export async function addPlayerToTeam(userId: string, teamId: string) {
   const team = await getTeamById(teamId);
-  if (!team) throw new Error("Team not found");
+  if (!team) throw userError("Team not found", 404);
 
   const now = new Date();
 
@@ -43,7 +44,7 @@ export async function addPlayerToTeam(userId: string, teamId: string) {
 
 export async function removePlayerFromTeam(userId: string, teamId: string) {
   const team = await getTeamById(teamId);
-  if (!team) throw new Error("Team not found");
+  if (!team) throw userError("Team not found", 404);
 
   await db
     .delete(teamMembers)

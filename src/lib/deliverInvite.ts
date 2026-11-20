@@ -47,6 +47,18 @@ export function parseOptionalEmail(value: unknown): string | undefined {
 //   return `+${digits}`;
 // }
 
+const MAX_EMAIL_TEAM_NAME = 60;
+const LINK_LIKE = /(:\/\/|www\.|@|\b[a-z0-9-]+\.[a-z]{2,}\b)/i;
+
+/** Team names are user-chosen and go out from our sender, so keep them from carrying links. */
+export function emailSafeTeamName(name: string): string {
+  const clean = name.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  if (!clean || LINK_LIKE.test(clean)) return "your team";
+  return clean.length > MAX_EMAIL_TEAM_NAME
+    ? `${clean.slice(0, MAX_EMAIL_TEAM_NAME - 1).trimEnd()}…`
+    : clean;
+}
+
 function inviteCopy(opts: {
   kind: InviteKind;
   teamName: string;
@@ -55,7 +67,7 @@ function inviteCopy(opts: {
   expiresIn: number;
   joinUrl: string;
 }) {
-  const team = opts.teamName || "your team";
+  const team = emailSafeTeamName(opts.teamName);
   if (opts.kind === "link" && opts.link) {
     return {
       subject: `You're invited to join ${team}`,
@@ -187,11 +199,8 @@ export async function deliverInvite(opts: {
       await sendMailjetEmail(opts.email, copy.subject, copy.text);
       delivery.email = { attempted: true, sent: true };
     } catch (err) {
-      delivery.email = {
-        attempted: true,
-        sent: false,
-        error: err instanceof Error ? err.message : "Failed to send email.",
-      };
+      console.error("Invite email failed:", err instanceof Error ? err.message : err);
+      delivery.email = { attempted: true, sent: false, error: "Failed to send email." };
     }
   }
 

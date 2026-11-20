@@ -1,4 +1,5 @@
 import { assertSuperAdmin, isAuthFailure } from "@/lib/authGuards";
+import { clientError } from "@/lib/apiErrors";
 import {
   deleteDivision,
   updateDivisionName,
@@ -28,8 +29,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
     }
     return Response.json({ ok: true, division });
   } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : "Failed to update division";
-    return Response.json({ ok: false, error: message }, { status: 400 });
+    console.error("Error updating division:", e);
+    const { status, message } = clientError(e, "Failed to update division");
+    return Response.json({ ok: false, error: message }, { status });
   }
 }
 

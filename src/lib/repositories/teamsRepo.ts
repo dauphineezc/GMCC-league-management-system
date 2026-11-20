@@ -1,4 +1,5 @@
 import { db } from "@/db/index";
+import { userError } from "@/lib/apiErrors";
 import { leagues, teamMembers, teams, users, type Gender } from "@/db/schema";
 import { leaguePublicRef, resolveLeagueByRef, type LeagueRow } from "@/lib/db/resolveLeague";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -355,11 +356,11 @@ export async function assignTeamToLeagueRef(
   leagueRef: string
 ): Promise<{ prevLeagueRef: string | null; leagueRef: string }> {
   const league = await resolveLeagueByRef(leagueRef);
-  if (!league) throw new Error(`League ${leagueRef} not found`);
+  if (!league) throw userError(`League ${leagueRef} not found`, 404);
 
   const existing = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   const team = existing[0];
-  if (!team) throw new Error(`Team ${teamId} not found`);
+  if (!team) throw userError(`Team ${teamId} not found`, 404);
 
   let prevLeagueRef: string | null = null;
   if (team.leagueId) {
@@ -444,6 +445,13 @@ export async function deleteTeamById(teamId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+export async function updateTeamName(teamId: string, name: string): Promise<void> {
+  await db
+    .update(teams)
+    .set({ name: name.trim() })
+    .where(eq(teams.id, teamId));
+}
+
 export async function updateTeamDescription(teamId: string, description: string): Promise<void> {
   await db
     .update(teams)
@@ -521,7 +529,7 @@ export async function setLeagueTeamsPaymentRequired(
 export async function toggleTeamFeePaid(teamId: string): Promise<boolean> {
   const rows = await db.select().from(teams).where(eq(teams.id, teamId)).limit(1);
   const team = rows[0];
-  if (!team) throw new Error("Team not found");
+  if (!team) throw userError("Team not found", 404);
 
   const next = !team.teamFeePaid;
   await db.update(teams).set({ teamFeePaid: next }).where(eq(teams.id, teamId));

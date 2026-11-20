@@ -2,6 +2,7 @@
 export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertAuthenticated, isAuthFailure } from "@/lib/authGuards";
 import { PermissionChecker } from "@/lib/permissions";
 import { removePlayerFromTeam } from "@/server/memberships";
@@ -90,10 +91,9 @@ export async function DELETE(
       success: true,
       message: isSelfRemoval ? "Successfully left the team" : "Player removed successfully",
     });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: error.message || "Failed to remove player" },
-      { status: 500 }
-    );
+  } catch (error: unknown) {
+    console.error("Error removing player:", error);
+    const { status, message } = clientError(error, "Failed to remove player");
+    return NextResponse.json({ error: message }, { status });
   }
 }

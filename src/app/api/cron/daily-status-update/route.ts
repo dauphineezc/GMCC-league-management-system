@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
     console.error('Cron job error:', e);
     return new Response(JSON.stringify({
       success: false,
-      error: e?.message || 'Cron job failed'
+      error: 'Cron job failed'
     }), {
       status: 500,
       headers: { 'content-type': 'application/json' }

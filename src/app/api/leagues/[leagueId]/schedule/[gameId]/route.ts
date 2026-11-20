@@ -1,5 +1,6 @@
 // src/app/api/leagues/[leagueId]/schedule/[gameId]/route.ts
 import { assertLeagueAdmin, isAuthFailure } from "@/lib/authGuards";
+import { clientError } from "@/lib/apiErrors";
 import {
   deleteGame,
   getGameById,
@@ -101,9 +102,10 @@ export async function PUT(
     );
   } catch (e: any) {
     console.error("Error updating game:", e);
+    const { status, message } = clientError(e, "Failed to update game");
     return new Response(
-      JSON.stringify({ error: e?.message || "Failed to update game" }),
-      { status: 500, headers: { "content-type": "application/json" } }
+      JSON.stringify({ error: message }),
+      { status, headers: { "content-type": "application/json" } }
     );
   }
 }
@@ -132,9 +134,10 @@ export async function DELETE(
     );
   } catch (e: any) {
     console.error("Error deleting game:", e);
+    const { status, message } = clientError(e, "Failed to delete game");
     return new Response(
-      JSON.stringify({ error: e?.message || "Failed to delete game" }),
-      { status: 500, headers: { "content-type": "application/json" } }
+      JSON.stringify({ error: message }),
+      { status, headers: { "content-type": "application/json" } }
     );
   }
 }

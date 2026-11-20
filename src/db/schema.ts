@@ -219,8 +219,12 @@ export const invites = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     usedAt: timestamp("used_at", { withTimezone: true }),
     usedBy: text("used_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("invites_team_id_idx").on(t.teamId)],
+  (t) => [
+    index("invites_team_id_idx").on(t.teamId),
+    index("invites_created_by_idx").on(t.createdBy, t.createdAt),
+  ],
 );
 
 /** Failed join-by-code attempts, used to rate-limit code guessing. */

@@ -1,5 +1,6 @@
 // src/app/api/leagues/[leagueId]/description/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertLeagueAdmin, isAuthFailure } from "@/lib/authGuards";
 import { revalidatePath } from "next/cache";
 import { updateLeagueFields } from "@/lib/repositories/leaguesRepo";
@@ -36,9 +37,7 @@ export async function PATCH(
     });
   } catch (error: any) {
     console.error("Error updating league description:", error);
-    return NextResponse.json(
-      { error: error.message || "Internal server error" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(error, "Failed to update description");
+    return NextResponse.json({ error: message }, { status });
   }
 }

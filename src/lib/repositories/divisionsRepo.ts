@@ -1,4 +1,5 @@
 import { db } from "@/db/index";
+import { userError } from "@/lib/apiErrors";
 import { divisions, type DivisionRow, type Sport } from "@/db/schema";
 import { and, asc, eq, max } from "drizzle-orm";
 
@@ -86,15 +87,15 @@ export async function createDivision(
   sportInput: Sport | string
 ): Promise<DivisionOption> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("Division name is required");
+  if (!trimmed) throw userError("Division name is required");
 
   const sport = normalizeSport(sportInput);
   if (!sport || !SPORTS.has(sport)) {
-    throw new Error("Sport must be basketball or volleyball");
+    throw userError("Sport must be basketball or volleyball");
   }
 
   let slug = slugifyDivisionName(trimmed);
-  if (!slug) throw new Error("Division name must contain letters or numbers");
+  if (!slug) throw userError("Division name must contain letters or numbers");
 
   const existing = await listDivisions(sport);
   const used = new Set(existing.map((d) => d.slug));
@@ -129,7 +130,7 @@ export async function updateDivisionName(
   name: string
 ): Promise<DivisionOption | null> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("Division name is required");
+  if (!trimmed) throw userError("Division name is required");
 
   const [row] = await db
     .update(divisions)

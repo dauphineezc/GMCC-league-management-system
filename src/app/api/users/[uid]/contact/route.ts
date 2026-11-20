@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import {
   assertAuthenticated,
   assertLeagueAdminForUser,
@@ -52,10 +53,8 @@ export async function GET(
     });
   } catch (e: any) {
     console.error("Error reading contact:", e);
-    return NextResponse.json(
-      { error: e?.message ?? "Failed to load contact info" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(e, "Failed to load contact info");
+    return NextResponse.json({ error: message }, { status });
   }
 }
 
@@ -124,9 +123,7 @@ export async function PUT(
     });
   } catch (e: any) {
     console.error("Error updating contact:", e);
-    return NextResponse.json(
-      { error: e?.message ?? "Failed to update contact info" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(e, "Failed to update contact info");
+    return NextResponse.json({ error: message }, { status });
   }
 }

@@ -1,5 +1,6 @@
 // src/app/api/leagues/[leagueId]/schedule/bulk-import/route.ts
 import { assertLeagueAdmin, isAuthFailure } from "@/lib/authGuards";
+import { clientError } from "@/lib/apiErrors";
 import { createScheduledGame } from "@/lib/repositories/gamesRepo";
 import { getLeagueTeamNames } from "@/lib/repositories/teamsRepo";
 import dayjs from "dayjs";
@@ -13,6 +14,9 @@ dayjs.extend(cpf);
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_CSV_BYTES = 1024 * 1024;
+const MAX_CSV_ROWS = 1000;
 
 interface CSVRow {
   homeTeamName: string;
@@ -198,7 +202,7 @@ export async function POST(
     const file = form.get("file") as File | null;
     const timezone = (form.get("timezone") as string) || "America/Detroit";
 
-    if (!file) {
+    if (!file || typeof file === "string") {
       return new Response(JSON.stringify({ error: "Missing CSV file" }), {
         status: 400,
         headers: { "content-type": "application/json; charset=utf-8" },
@@ -208,6 +212,13 @@ export async function POST(
     if (!file.name.toLowerCase().endsWith(".csv")) {
       return new Response(JSON.stringify({ error: "File must be a CSV (.csv)" }), {
         status: 400,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
+
+    if (file.size > MAX_CSV_BYTES) {
+      return new Response(JSON.stringify({ error: "CSV must be 1 MB or smaller" }), {
+        status: 413,
         headers: { "content-type": "application/json; charset=utf-8" },
       });
     }
@@ -229,6 +240,13 @@ export async function POST(
         status: 400,
         headers: { "content-type": "application/json; charset=utf-8" },
       });
+    }
+
+    if (rows.length > MAX_CSV_ROWS) {
+      return new Response(
+        JSON.stringify({ error: `CSV can have at most ${MAX_CSV_ROWS} games per import` }),
+        { status: 400, headers: { "content-type": "application/json; charset=utf-8" } }
+      );
     }
 
     const leagueTeamNames = await getLeagueTeamNames(leagueId);
@@ -279,8 +297,9 @@ export async function POST(
         }
 
         importedIds.push(created.id);
-      } catch (rowError: any) {
-        errors.push(`Row ${rowNum}: ${rowError.message}`);
+      } catch (rowError: unknown) {
+        console.error(`Bulk import row ${rowNum} failed:`, rowError);
+        errors.push(`Row ${rowNum}: ${clientError(rowError, "Failed to create game").message}`);
       }
     }
 
@@ -309,9 +328,10 @@ export async function POST(
     );
   } catch (e: any) {
     console.error("Bulk import error:", e);
+    const { status, message } = clientError(e, "Failed to import games");
     return new Response(
-      JSON.stringify({ error: e?.message || "Failed to import games" }),
-      { status: 500, headers: { "content-type": "application/json; charset=utf-8" } }
+      JSON.stringify({ error: message }),
+      { status, headers: { "content-type": "application/json; charset=utf-8" } }
     );
   }
 }

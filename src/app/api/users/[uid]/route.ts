@@ -1,5 +1,6 @@
 // /src/app/api/users/[uid]/route.ts
 import { NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertAuthenticated, isAuthFailure } from "@/lib/authGuards";
 import { adminAuth } from "@/lib/firebaseAdmin";
 import { deleteUserAccount } from "@/lib/repositories/usersRepo";
@@ -42,9 +43,7 @@ export async function DELETE(
     });
   } catch (e: any) {
     console.error("Error deleting account:", e);
-    return NextResponse.json(
-      { error: e?.message ?? "Failed to delete account" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(e, "Failed to delete account");
+    return NextResponse.json({ error: message }, { status });
   }
 }

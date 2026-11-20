@@ -209,20 +209,6 @@ async function sendAnnouncement(formData: FormData): Promise<SendAnnouncementRes
     );
   }
 
-  // Non-secret fingerprint to guarantee same creds across envs
-  console.log(
-    "MJ fp:",
-    Buffer.from(`${API_KEY}:${API_SECRET}`).toString("base64").slice(0, 12)
-  );
-  console.log("Mailjet config:", {
-    FROM_EMAIL,
-    FROM_NAME,
-    REPLY_TO: replyTo ?? null,
-    API_KEY: "***",
-    API_SECRET: "***",
-    MJ_BASE,
-  });
-
   if (!FROM_EMAIL.includes("@greatermidland.org")) {
     console.warn("FROM_EMAIL is not on expected domain:", FROM_EMAIL);
   }
@@ -320,7 +306,6 @@ async function sendAnnouncement(formData: FormData): Promise<SendAnnouncementRes
       MessageHref: t.MessageHref,
       PerRecipientId: extractIdFromHref(t.MessageHref),
     }));
-    console.log("Mailjet IDs:", debugIds);
 
     // Optional, best-effort diagnostics only (don’t block UX)
     if (MJ_DEBUG) {
@@ -361,9 +346,7 @@ async function sendAnnouncement(formData: FormData): Promise<SendAnnouncementRes
 
   const failures = results.filter((r) => r.status >= 400);
   if (failures.length) {
-    const details = failures
-      .map((f) => `batch ${f.batch} → ${f.status} ${JSON.stringify(f.error)}`)
-      .join("; ");
+    const details = failures.map((f) => `batch ${f.batch} → ${f.status}`).join("; ");
     throw new Error(
       `Some batches failed to send. Sent ${
         results.length - failures.length

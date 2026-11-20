@@ -1,4 +1,5 @@
 import { db } from "@/db/index";
+import { userError } from "@/lib/apiErrors";
 import { leagueAdmins, leagues, teams } from "@/db/schema";
 import { leaguePublicRef, resolveLeagueByRef, type LeagueRow } from "@/lib/db/resolveLeague";
 import { and, asc, eq, like, or } from "drizzle-orm";
@@ -120,7 +121,7 @@ export async function setLeaguePrimaryAdmin(
   adminUserId: string | null
 ): Promise<void> {
   const league = await resolveLeagueByRef(leagueRef);
-  if (!league) throw new Error("League not found");
+  if (!league) throw userError("League not found", 404);
 
   await db.delete(leagueAdmins).where(eq(leagueAdmins.leagueId, league.id));
   if (adminUserId) {
@@ -165,7 +166,7 @@ export async function updateLeagueFields(
 
 export async function addLeagueAdmin(leagueRef: string, userId: string): Promise<void> {
   const league = await resolveLeagueByRef(leagueRef);
-  if (!league) throw new Error("League not found");
+  if (!league) throw userError("League not found", 404);
   await db
     .insert(leagueAdmins)
     .values({ leagueId: league.id, userId })
@@ -174,7 +175,7 @@ export async function addLeagueAdmin(leagueRef: string, userId: string): Promise
 
 export async function removeLeagueAdmin(leagueRef: string, userId: string): Promise<void> {
   const league = await resolveLeagueByRef(leagueRef);
-  if (!league) throw new Error("League not found");
+  if (!league) throw userError("League not found", 404);
   await db
     .delete(leagueAdmins)
     .where(and(eq(leagueAdmins.leagueId, league.id), eq(leagueAdmins.userId, userId)));
@@ -342,7 +343,7 @@ export async function setLeagueTeamFeeCents(
   amountCents: number
 ): Promise<{ teamsUpdated: number; amountCents: number }> {
   const league = await resolveLeagueByRef(leagueRef);
-  if (!league) throw new Error("League not found");
+  if (!league) throw userError("League not found", 404);
 
   const feeCents = amountCents > 0 ? amountCents : null;
   const paymentRequired = feeCents != null;

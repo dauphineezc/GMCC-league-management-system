@@ -9,6 +9,11 @@ import {
   isUserTeamManager,
 } from "@/lib/repositories/teamsRepo";
 import { createLinkInvite, createCodeInvite } from "@/server/invites";
+import {
+  countRecentInvitesByUser,
+  INVITE_LIMIT_PER_HOUR,
+} from "@/lib/repositories/invitesRepo";
+import { hasVerifiedEmail } from "@/lib/verifiedEmail";
 import { absoluteUrl } from "@/lib/absoluteUrl";
 import {
   deliverInvite,
@@ -59,6 +64,32 @@ export async function POST(req: NextRequest) {
       },
       { status: 403 }
     );
+  }
+
+  if (!permissions.isAdmin()) {
+    if ((await countRecentInvitesByUser(user.id)) >= INVITE_LIMIT_PER_HOUR) {
+      return Response.json(
+        {
+          error: {
+            code: "RATE_LIMITED",
+            message: "You've created a lot of invites recently. Please wait an hour and try again.",
+          },
+        },
+        { status: 429 }
+      );
+    }
+    if (email && !(await hasVerifiedEmail(user.id))) {
+      return Response.json(
+        {
+          error: {
+            code: "EMAIL_NOT_VERIFIED",
+            message:
+              "Verify your email address in Account Settings before sending invite emails. You can still share the invite link or code yourself.",
+          },
+        },
+        { status: 403 }
+      );
+    }
   }
 
   let rosterLimit = resolveRosterLimit(undefined);

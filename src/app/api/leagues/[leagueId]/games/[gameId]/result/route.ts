@@ -1,4 +1,5 @@
 import { updateGameResult } from "@/lib/repositories/gamesRepo";
+import { clientError } from "@/lib/apiErrors";
 import { calculateStandings } from "@/lib/leagueData";
 import { assertLeagueAdmin, isAuthFailure } from "@/lib/authGuards";
 import { resolveLeagueByRef } from "@/lib/db/resolveLeague";
@@ -94,8 +95,9 @@ export async function POST(
     );
   } catch (e: any) {
     console.error("Error saving game result:", e);
-    return new Response(JSON.stringify({ error: e?.message || "Failed to save result" }), {
-      status: 500,
+    const { status, message } = clientError(e, "Failed to save result");
+    return new Response(JSON.stringify({ error: message }), {
+      status,
       headers: { "content-type": "application/json" },
     });
   }

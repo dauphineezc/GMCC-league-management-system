@@ -25,7 +25,6 @@
         "firebase": "^12.2.1",
         "firebase-admin": "^13.5.0",
         "pdf-parse": "^1.1.1",
-        "pdfjs-dist": "^3.11.174",
         "react": "^19.2.3",
         "react-dom": "^19.2.3",
         "uuid": "^9.0.1"

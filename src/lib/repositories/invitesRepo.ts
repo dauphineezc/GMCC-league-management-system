@@ -1,6 +1,6 @@
 import { db } from "@/db/index";
 import { invites } from "@/db/schema";
-import { and, eq, gte, isNull } from "drizzle-orm";
+import { and, count, eq, gte, isNull } from "drizzle-orm";
 
 export const DEFAULT_INVITE_TTL_HOURS = 24;
 export const MAX_INVITE_TTL_HOURS = 48;
@@ -21,16 +21,18 @@ async function hashToken(token: string): Promise<string> {
   return btoa(String.fromCharCode(...new Uint8Array(hash)));
 }
 
+export const INVITE_LIMIT_PER_HOUR = 30;
+
 export async function countRecentInvitesByUser(
   userId: string,
-  windowMinutes = 1
+  windowMinutes = 60
 ): Promise<number> {
   const since = new Date(Date.now() - windowMinutes * 60_000);
-  const rows = await db
-    .select({ id: invites.id })
+  const [row] = await db
+    .select({ n: count() })
     .from(invites)
-    .where(and(eq(invites.createdBy, userId), gte(invites.expiresAt, since)));
-  return rows.length;
+    .where(and(eq(invites.createdBy, userId), gte(invites.createdAt, since)));
+  return Number(row?.n ?? 0);
 }
 
 export async function createLinkInvite(

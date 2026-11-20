@@ -72,7 +72,7 @@ export default function PDFScheduleUpload({ leagueId }: Props) {
     if (!confirm('Remove the current schedule PDF?')) return;
 
     try {
-      const res = await fetch(`/api/leagues/${leagueId}/schedule/upload`, {
+      const res = await fetch(`/api/leagues/${leagueId}/schedule/pdf`, {
         method: 'DELETE',
       });
 

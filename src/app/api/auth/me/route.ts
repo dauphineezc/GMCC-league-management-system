@@ -1,5 +1,6 @@
 // /src/app/api/auth/me/route.ts
 import { NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertAuthenticated, isAuthFailure } from "@/lib/authGuards";
 import { getUserDisplayName } from "@/lib/repositories/usersRepo";
 
@@ -24,9 +25,7 @@ export async function GET() {
     });
   } catch (e: any) {
     console.error("Error fetching user:", e);
-    return NextResponse.json(
-      { error: e?.message ?? "Failed to fetch user" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(e, "Failed to fetch user");
+    return NextResponse.json({ error: message }, { status });
   }
 }

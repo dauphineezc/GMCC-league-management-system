@@ -1,4 +1,5 @@
 import { assertSuperAdmin, isAuthFailure } from "@/lib/authGuards";
+import { clientError } from "@/lib/apiErrors";
 import {
   createDivision,
   listDivisions,
@@ -37,7 +38,8 @@ export async function POST(req: Request) {
     const division = await createDivision(name, sport);
     return Response.json({ ok: true, division }, { status: 201 });
   } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : "Failed to create division";
-    return Response.json({ ok: false, error: message }, { status: 400 });
+    console.error("Error creating division:", e);
+    const { status, message } = clientError(e, "Failed to create division");
+    return Response.json({ ok: false, error: message }, { status });
   }
 }

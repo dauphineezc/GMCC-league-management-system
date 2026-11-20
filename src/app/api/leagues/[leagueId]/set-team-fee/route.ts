@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertLeagueAdmin, isAuthFailure } from "@/lib/authGuards";
 import { revalidatePath } from "next/cache";
 import { getTeamIdsForLeague } from "@/lib/kvHelpers";
@@ -43,9 +44,7 @@ export async function POST(
     });
   } catch (error: any) {
     console.error("Error setting team fee:", error);
-    return NextResponse.json(
-      { error: { message: error.message || "Internal server error" } },
-      { status: 500 }
-    );
+    const { status, message } = clientError(error, "Failed to set team fee");
+    return NextResponse.json({ error: { message } }, { status });
   }
 }

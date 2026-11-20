@@ -1,5 +1,6 @@
 // API endpoint to update team description
 import { NextRequest, NextResponse } from "next/server";
+import { clientError } from "@/lib/apiErrors";
 import { assertAuthenticated, assertLeagueAdminForUser, isAuthFailure } from "@/lib/authGuards";
 import { revalidatePath } from "next/cache";
 import {
@@ -59,9 +60,7 @@ export async function PATCH(
     });
   } catch (error: any) {
     console.error("Error updating team description:", error);
-    return NextResponse.json(
-      { error: error.message || "Internal server error" },
-      { status: 500 }
-    );
+    const { status, message } = clientError(error, "Failed to update description");
+    return NextResponse.json({ error: message }, { status });
   }
 }
