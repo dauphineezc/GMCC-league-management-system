@@ -11,12 +11,35 @@ import {
   sendEmailVerification,
   signInWithPopup,
   getAdditionalUserInfo,
+  type AuthProvider,
+  type User,
 } from "firebase/auth";
 import { finalizeClientSession, isEmbedded, openAppInNewTab } from "@/lib/embedAuth";
 import { parseDob, parseEmail, parsePersonName, parsePhone } from "@/lib/profileValidation";
 import { safeNextPath } from "@/lib/safeNextPath";
 
 type Gender = "FEMALE" | "MALE" | "NONBINARY" | "PREFER_NOT_TO_SAY" | "OTHER";
+type VerificationNotice =
+  | { uid: string; email: string; status: "sent" | "verified" }
+  | { uid: string; email: string; status: "failed"; error: string };
+
+function verificationError(error: unknown) {
+  return (error as { code?: string } | null)?.code === "auth/too-many-requests"
+    ? "Too many verification requests. Please wait a bit before trying again."
+    : "We couldn’t send your verification email. You can try again below.";
+}
+
+async function requestVerification(user: User): Promise<VerificationNotice | null> {
+  if (!user.email || user.emailVerified) return null;
+
+  const account = { uid: user.uid, email: user.email };
+  try {
+    await sendEmailVerification(user);
+    return { ...account, status: "sent" };
+  } catch (error) {
+    return { ...account, status: "failed", error: verificationError(error) };
+  }
+}
 
           {/* UNCOMMENT FOR SMS ACCEPTANCE */}
 
@@ -125,6 +148,8 @@ function CreateAccountContent() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [embedded, setEmbedded] = useState(false);
+  const [verification, setVerification] = useState<VerificationNotice | null>(null);
+  const [sendingVerification, setSendingVerification] = useState(false);
 
   const router = useRouter();
   const params = useSearchParams();
@@ -208,10 +233,39 @@ function CreateAccountContent() {
     }
   }
 
-  async function complete() {
+  function continueToApp() {
+    router.replace(safeNextPath(next) ?? "/player");
+  }
+
+  async function complete(user: User) {
+    const notice = await requestVerification(user);
     await finalizeClientSession();
     await postProfile();
-    router.replace(safeNextPath(next) ?? "/player");
+    if (notice) setVerification(notice);
+    else continueToApp();
+  }
+
+  async function resendVerification(notice: VerificationNotice) {
+    const user = auth.currentUser;
+    if (!user || user.uid !== notice.uid) {
+      setVerification({ ...notice, status: "failed", error: "Sign in again to request another verification email." });
+      return;
+    }
+
+    setSendingVerification(true);
+    try {
+      await user.reload();
+      if (user.emailVerified) {
+        setVerification({ ...notice, status: "verified" });
+      } else {
+        const updated = await requestVerification(user);
+        setVerification(updated ?? { ...notice, status: "failed", error: "Your account no longer has an email address." });
+      }
+    } catch (error) {
+      setVerification({ ...notice, status: "failed", error: verificationError(error) });
+    } finally {
+      setSendingVerification(false);
+    }
   }
 
   async function createWithEmail() {
@@ -223,9 +277,7 @@ function CreateAccountContent() {
     setErr(null); setBusy(true);
     try {
       const cred = await createUserWithEmailAndPassword(auth, emailParsed.value, pw);
-      // Best effort: players can still use the app; verification is required for admin roles.
-      await sendEmailVerification(cred.user).catch(() => undefined);
-      await complete();
+      await complete(cred.user);
     } catch (e: any) {
       setErr(e?.message ?? "Account creation failed");
     } finally {
@@ -233,7 +285,7 @@ function CreateAccountContent() {
     }
   }
 
-  async function createWithProvider(provider: any) {
+  async function createWithProvider(provider: AuthProvider) {
     const v = validateProfile();
     if (v) { setErr(v); return; }
     setErr(null); setBusy(true);
@@ -245,7 +297,7 @@ function CreateAccountContent() {
         setErr("This sign-in already exists. Please sign in instead.");
         return;
       }
-      await complete();
+      await complete(cred.user);
     } catch (e: any) {
       setErr(e?.message ?? "Account creation failed");
     } finally {
@@ -293,14 +345,50 @@ function CreateAccountContent() {
     );
   }
 
+  if (verification) {
+    return (
+      <main>
+        <section className="auth-card w-full" style={{ maxWidth: 640, margin: "0 auto", padding: 32 }}>
+          <h2 className="content-title">Account created</h2>
+          {verification.status === "failed" ? (
+            <p role="alert" className="mt-4 text-red-700">{verification.error}</p>
+          ) : (
+            <p role="status" className="mt-4">
+              {verification.status === "sent"
+                ? `Check your inbox at ${verification.email} for a verification link. If you don’t see it, check your spam folder.`
+                : "Your email address is verified."}
+            </p>
+          )}
+          {verification.status !== "verified" && (
+            <p className="mt-4">You can continue now. You’ll need to verify your email before you can be assigned a league admin role.</p>
+          )}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button type="button" className="brand-btn auth-primary" onClick={continueToApp}>Continue to the app</button>
+            {verification.status !== "verified" && (
+              <button
+                type="button"
+                className="btn btn--outline"
+                disabled={sendingVerification}
+                onClick={() => void resendVerification(verification)}
+              >
+                {sendingVerification ? "Sending…" : "Resend verification email"}
+              </button>
+            )}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main style={{ display: "grid", gap: 12 }}>
       <section className="auth-card w-full" style={{ justifySelf: "center", justifyItems: "center", minHeight: "500px", padding: "32px", maxWidth: "640px", width: "100%" }}>
         <h2 className="content-title" style={{ marginBottom: 30 }}>Create your account</h2>
 
         <div className="auth-fields">
-          <label className="auth-label">First name</label>
+          <label className="auth-label" htmlFor="signup-first-name">First name</label>
           <input
+            id="signup-first-name"
             className="auth-input"
             value={firstName}
             onChange={e => setFirst(e.target.value)}
@@ -308,8 +396,9 @@ function CreateAccountContent() {
             maxLength={40}
             autoComplete="given-name"
           />
-          <label className="auth-label">Last name</label>
+          <label className="auth-label" htmlFor="signup-last-name">Last name</label>
           <input
+            id="signup-last-name"
             className="auth-input"
             value={lastName}
             onChange={e => setLast(e.target.value)}
@@ -405,8 +494,9 @@ function CreateAccountContent() {
         <div style={{ width: "100%" }}>
           <h3 className="text-sm text-slate-600" style={{ fontSize: "20px", fontWeight: 600, marginBottom: "15px" }}>Create with email</h3>
           <div className="auth-fields">
-            <label className="auth-label">Email</label>
+            <label className="auth-label" htmlFor="signup-email">Email</label>
             <input
+              id="signup-email"
               className="auth-input"
               value={email}
               onChange={e => setEmail(e.target.value)}
@@ -416,8 +506,9 @@ function CreateAccountContent() {
               required
               maxLength={254}
             />
-            <label className="auth-label">Password</label>
+            <label className="auth-label" htmlFor="signup-password">Password</label>
             <input
+              id="signup-password"
               className="auth-input"
               value={pw}
               onChange={e => setPw(e.target.value)}

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import SendVerificationEmailButton from '@/components/sendVerificationEmailButton';
 
 interface AdminAssignmentEditorProps {
   leagueId: string;
@@ -18,6 +19,7 @@ export default function AdminAssignmentEditor({
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,6 +27,7 @@ export default function AdminAssignmentEditor({
 
     setLoading(true);
     setMessage(null);
+    setVerificationEmail(null);
 
     try {
       const res = await fetch(`/api/superadmin/leagues/${leagueId}/assign-admin`, {
@@ -36,12 +39,14 @@ export default function AdminAssignmentEditor({
       const result = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        setMessage('Admin assigned successfully!');
         setIsEditing(false);
         setEmail('');
         router.refresh(); // force the server component to re-fetch KV
       } else {
-        setMessage(result.error || 'Failed to assign admin');
+        setMessage(result.error === 'unknown-email'
+          ? 'No account found for that email address.'
+          : result.error || 'Failed to assign admin');
+        if (typeof result.verificationEmail === 'string') setVerificationEmail(result.verificationEmail);
       }
     } catch {
       setMessage('Failed to assign admin. Please try again.');
@@ -54,6 +59,7 @@ export default function AdminAssignmentEditor({
     setIsEditing(false);
     setEmail('');
     setMessage(null);
+    setVerificationEmail(null);
   };
 
   if (isEditing) {
@@ -71,7 +77,11 @@ export default function AdminAssignmentEditor({
                 id="admin-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setMessage(null);
+                  setVerificationEmail(null);
+                }}
                 placeholder="admin@example.com"
                 className="auth-input"
                 required
@@ -80,13 +90,12 @@ export default function AdminAssignmentEditor({
             </div>
 
             {message && (
-              <div
-                className={`p-3 rounded-lg text-sm mb-4 ${
-                  message.includes('successfully') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                }`}
-              >
+              <p role="alert" className="p-3 rounded-lg text-sm mb-4 bg-red-100 text-red-700">
                 {message}
-              </div>
+              </p>
+            )}
+            {verificationEmail && (
+              <SendVerificationEmailButton key={verificationEmail} email={verificationEmail} disabled={loading} />
             )}
 
             <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>

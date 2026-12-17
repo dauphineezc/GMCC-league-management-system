@@ -1,7 +1,7 @@
 import { adminAuth } from "@/lib/firebaseAdmin";
 
 export const UNVERIFIED_EMAIL_MESSAGE =
-  "That account hasn't verified its email address yet. Ask them to open Account Settings and send a verification email, then try again.";
+  "That account hasn't verified its email address yet. Try again after they verify it.";
 
 /**
  * Admin roles are granted by email, so the account must prove it owns that

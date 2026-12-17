@@ -15,20 +15,9 @@ const GENDERS = ["mens", "womens", "coed"] as const;
 
 const normEmail = (e: unknown) => String(e ?? "").trim().toLowerCase();
 
-async function resolveAdminByEmail(
-  email: string
-): Promise<{ uid: string; emailVerified: boolean } | null> {
-  const e = normEmail(email);
-  if (!e) return null;
-
+async function resolveAdminByEmail(email: string) {
   try {
-    const user = await adminAuth.getUserByEmail(e);
-    await upsertUserProfile({
-      id: user.uid,
-      email: user.email ?? e,
-      displayName: user.displayName ?? null,
-    });
-    return { uid: user.uid, emailVerified: user.emailVerified === true };
+    return await adminAuth.getUserByEmail(email);
   } catch {
     return null;
   }
@@ -84,7 +73,18 @@ export async function createLeagueAction(
   if (adminEmail) {
     const admin = await resolveAdminByEmail(adminEmail);
     if (!admin) return { ok: false, error: `No Firebase user found for ${adminEmail}` };
-    if (!admin.emailVerified) return { ok: false, error: UNVERIFIED_EMAIL_MESSAGE };
+    if (!admin.emailVerified) {
+      return {
+        ok: false,
+        error: UNVERIFIED_EMAIL_MESSAGE,
+        verificationEmail: admin.disabled ? undefined : admin.email,
+      };
+    }
+    await upsertUserProfile({
+      id: admin.uid,
+      email: admin.email ?? adminEmail,
+      displayName: admin.displayName ?? null,
+    });
     adminUserId = admin.uid;
   }
 

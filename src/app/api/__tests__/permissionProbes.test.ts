@@ -168,7 +168,7 @@ describe('createLeagueAction / addTeamToLeagueDirect', () => {
 
     const res = await createLeagueAction(null, leagueForm());
 
-    expect(res).toMatchObject({ ok: false });
+    expect(res).toMatchObject({ ok: false, verificationEmail: 'attacker@example.com' });
     expect(createLeagueRecord).not.toHaveBeenCalled();
   });
 });

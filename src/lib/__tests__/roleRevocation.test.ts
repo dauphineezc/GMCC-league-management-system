@@ -19,7 +19,6 @@ jest.mock('@/lib/authGuards', () => ({
   isAuthFailure: (r: { ok: boolean }) => !r.ok,
 }));
 
-jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
 jest.mock('@/lib/adminUserLookup', () => ({ getAdminDisplayName: jest.fn(async () => null) }));
 jest.mock('@/lib/adminIndex', () => ({
   addLeagueToAdmin: jest.fn(),
@@ -158,18 +157,21 @@ describe('POST /api/superadmin/leagues/[leagueId]/assign-admin', () => {
   });
 
   it('refuses to assign an admin whose email is unverified, changing nothing', async () => {
-    auth.getUser.mockResolvedValue({ uid: 'squatter', emailVerified: false, customClaims: {} });
+    auth.getUserByEmail.mockResolvedValue({
+      uid: 'squatter', email: 'admin@example.com', emailVerified: false,
+    });
     const { writeLeagueAdminJSON } = jest.requireMock('@/lib/leagueDoc') as {
       writeLeagueAdminJSON: jest.Mock;
     };
     const { POST } = await import('@/app/api/superadmin/leagues/[leagueId]/assign-admin/route');
     const req = new Request('http://localhost/x', {
       method: 'POST',
-      body: JSON.stringify({ adminUserId: 'squatter' }),
+      body: JSON.stringify({ email: 'admin@example.com' }),
     });
     const res = await POST(req as any, { params: Promise.resolve({ leagueId: 'league-b' }) });
 
     expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ verificationEmail: 'admin@example.com' });
     expect(writeLeagueAdminJSON).not.toHaveBeenCalled();
     expect(auth.revokeRefreshTokens).not.toHaveBeenCalled();
   });

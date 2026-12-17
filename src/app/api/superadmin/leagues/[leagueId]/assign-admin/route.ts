@@ -1,13 +1,13 @@
 // src/app/api/superadmin/leagues/[leagueId]/assign-admin/route.ts
 import { NextRequest } from "next/server";
-import { getAuth } from "firebase-admin/auth";
+import { adminAuth } from "@/lib/firebaseAdmin";
 import { assertSuperAdmin, isAuthFailure } from "@/lib/authGuards";
 import { getAdminDisplayName } from "@/lib/adminUserLookup";
 import { addLeagueToAdmin, removeLeagueFromAdmin, migrateAdminLeaguesToSet } from "@/lib/adminIndex";
 import { readLeagueDocJSON, writeLeagueAdminJSON } from "@/lib/leagueDoc";
 import { listLeagueAdminUserIds } from "@/lib/repositories/leaguesRepo";
 import { revokeLeagueAdminAccess } from "@/lib/roleRevocation";
-import { hasVerifiedEmail, UNVERIFIED_EMAIL_MESSAGE } from "@/lib/verifiedEmail";
+import { UNVERIFIED_EMAIL_MESSAGE } from "@/lib/verifiedEmail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,30 +25,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ lea
   const rawUid = (body?.adminUserId ?? "").toString().trim();
   const unassign = body?.email === null || body?.adminUserId === null;
 
-  // Resolve admin UID
   let adminUid: string | null = null;
 
-  if (unassign) {
-    adminUid = null;
-  } else if (rawUid) {
-    adminUid = rawUid;
-  } else if (rawEmail) {
-    try {
-      const fbUser = await getAuth().getUserByEmail(rawEmail);
-      adminUid = fbUser.uid;
-    } catch (e: any) {
-      if (e?.errorInfo?.code === "auth/user-not-found") {
-        return new Response(JSON.stringify({ error: "unknown-email" }), { status: 400 });
-      }
-      console.warn("getUserByEmail error:", e);
-      return new Response("Lookup error", { status: 500 });
+  if (!unassign) {
+    if (!rawUid && !rawEmail) {
+      return Response.json({ error: "missing-identifier" }, { status: 400 });
     }
-  } else {
-    return new Response(JSON.stringify({ error: "missing-identifier" }), { status: 400 });
-  }
 
-  if (adminUid && !(await hasVerifiedEmail(adminUid))) {
-    return new Response(JSON.stringify({ error: UNVERIFIED_EMAIL_MESSAGE }), { status: 400 });
+    try {
+      const fbUser = rawUid ? await adminAuth.getUser(rawUid) : await adminAuth.getUserByEmail(rawEmail);
+      if (fbUser.emailVerified !== true) {
+        return Response.json({
+          error: UNVERIFIED_EMAIL_MESSAGE,
+          verificationEmail: fbUser.disabled ? null : fbUser.email ?? null,
+        }, { status: 400 });
+      }
+      adminUid = fbUser.uid;
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code === "auth/user-not-found") {
+        return Response.json({ error: rawUid ? "unknown-user" : "unknown-email" }, { status: 400 });
+      }
+      console.warn("Admin account lookup failed:", error);
+      return Response.json({ error: "Couldn’t look up the admin account. Please try again." }, { status: 500 });
+    }
   }
 
   // optional: figure out previous admin to maintain reverse index

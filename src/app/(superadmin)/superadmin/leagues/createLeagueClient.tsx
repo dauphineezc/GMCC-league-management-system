@@ -1,38 +1,46 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
+import SendVerificationEmailButton from "@/components/sendVerificationEmailButton";
 import {
   createLeagueAction,
   addTeamToLeagueDirect,
 } from "./createLeagueAction";
 import type { CreateLeagueState, UnassignedTeam } from "./createLeagueTypes";
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 type DivisionOption = { id: string; slug: string; name: string; sport: string };
-
-function SubmitBtn({ children }: { children: React.ReactNode }) {
-  const { pending } = useFormStatus();
-  return (
-    <button className="btn btn--primary" type="submit" disabled={pending}>
-      {pending ? "Saving…" : children}
-    </button>
-  );
-}
 
 export default function CreateLeagueClient({
   divisions,
 }: {
   divisions: DivisionOption[];
 }) {
-  const initialState: CreateLeagueState = null;
-  const [state, formAction] = useActionState<CreateLeagueState, FormData>(
-    createLeagueAction,
-    initialState
-  );
-
+  const [state, setState] = useState<CreateLeagueState>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [isPending, startTransition] = useTransition();
+  const [creating, startCreating] = useTransition();
   const [sport, setSport] = useState("basketball");
+  const [adminEmail, setAdminEmail] = useState("");
+
+  function handleCreate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setState(null);
+    startCreating(async () => {
+      try {
+        const result = await createLeagueAction(null, data);
+        if (result?.ok) {
+          form.reset();
+          setAdminEmail("");
+          setAdded(new Set());
+        }
+        setState(result);
+      } catch {
+        setState({ ok: false, error: "Please try again." });
+      }
+    });
+  }
 
   const divisionsForSport = useMemo(
     () => divisions.filter((d) => d.sport === sport),
@@ -57,7 +65,7 @@ export default function CreateLeagueClient({
 
   return (
     <div className="card--soft" style={{ padding: 16 }}>
-      <form action={formAction} style={{ display: "grid", gap: 10, maxWidth: 760 }}>
+      <form method="post" onSubmit={handleCreate} style={{ display: "grid", gap: 10, maxWidth: 760 }}>
         <label style={{ display: "grid", gap: 6 }}>
           <span className="form-label">League name</span>
           <input name="name" className="input" required />
@@ -140,11 +148,23 @@ export default function CreateLeagueClient({
 
         <label style={{ display: "grid", gap: 6 }}>
           <span className="form-label">Admin (email)</span>
-          <input name="adminEmail" type="email" className="input" placeholder="admin@domain.com" />
+          <input
+            name="adminEmail"
+            type="email"
+            className="input"
+            placeholder="admin@domain.com"
+            value={adminEmail}
+            onChange={(event) => {
+              setAdminEmail(event.target.value);
+              if (state?.ok === false && state.verificationEmail) setState(null);
+            }}
+          />
         </label>
 
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-          <SubmitBtn>Create League</SubmitBtn>
+          <button className="btn btn--primary" type="submit" disabled={creating}>
+            {creating ? "Saving…" : "Create League"}
+          </button>
         </div>
       </form>
 
@@ -153,8 +173,13 @@ export default function CreateLeagueClient({
           className="card--soft"
           style={{ marginTop: 16, padding: 16, borderColor: "#fca5a5", color: "#991b1b" }}
         >
-          <strong>Couldn’t create league: </strong>
-          {state.error}
+          <p role="alert">
+            <strong>Couldn’t create league: </strong>
+            {state.error}
+          </p>
+          {state.verificationEmail && state.verificationEmail.toLowerCase() === adminEmail.trim().toLowerCase() && (
+            <SendVerificationEmailButton key={state.verificationEmail} email={state.verificationEmail} />
+          )}
         </div>
       )}
 

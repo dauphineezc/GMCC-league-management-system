@@ -1,3 +1,5 @@
+import { sendMailjetEmail } from "@/lib/mailjetEmail";
+
 export type ChannelResult = {
   attempted: boolean;
   sent: boolean;
@@ -93,63 +95,6 @@ function inviteCopy(opts: {
   };
 }
 
-function escapeHtml(s: string) {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-async function sendMailjetEmail(to: string, subject: string, text: string): Promise<void> {
-  const FROM_EMAIL = process.env.MAILJET_SENDER_EMAIL;
-  const FROM_NAME = process.env.MAILJET_SENDER_NAME || "Greater Midland Community Center - League Management System";
-  const API_KEY = process.env.MAILJET_API_KEY;
-  const API_SECRET = process.env.MAILJET_API_SECRET;
-  const MJ_BASE =
-    process.env.MAILJET_BASE_URL?.replace(/\/+$/, "") || "https://api.mailjet.com";
-
-  if (!API_KEY || !API_SECRET || !FROM_EMAIL) {
-    throw new Error("Email sending is not configured.");
-  }
-
-  const html =
-    `<div style="font-family:'Montserrat','Segoe UI','Helvetica Neue',Arial,Helvetica,sans-serif;line-height:1.5;white-space:pre-wrap">` +
-    `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p>` +
-    `</div>`;
-
-  const endpoint = `${MJ_BASE}/v3.1/send`;
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Basic " + Buffer.from(`${API_KEY}:${API_SECRET}`).toString("base64"),
-    },
-    body: JSON.stringify({
-      Messages: [
-        {
-          From: { Email: FROM_EMAIL, Name: FROM_NAME },
-          To: [{ Email: to }],
-          Subject: subject,
-          TextPart: text,
-          HTMLPart: html,
-          CustomID: `invite_${Date.now()}`,
-        },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const raw = await res.text().catch(() => "");
-    let detail = raw;
-    try {
-      detail = JSON.stringify(JSON.parse(raw));
-    } catch {
-      // keep raw text
-    }
-    throw new Error(`Email failed (${res.status})${detail ? `: ${detail}` : ""}`);
-  }
-}
-
 // async function sendMailjetSms(to: string, text: string): Promise<void> {
 //   const token = process.env.MAILJET_SMS_TOKEN;
 //   const from = process.env.MAILJET_SMS_FROM || "Greater Midland Community Center - League Management System";
@@ -196,7 +141,7 @@ export async function deliverInvite(opts: {
 
   if (opts.email) {
     try {
-      await sendMailjetEmail(opts.email, copy.subject, copy.text);
+      await sendMailjetEmail({ to: opts.email, ...copy, customId: `invite_${Date.now()}` });
       delivery.email = { attempted: true, sent: true };
     } catch (err) {
       console.error("Invite email failed:", err instanceof Error ? err.message : err);
